@@ -1,7 +1,7 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { UsersService } from '../users/users.service';
-import { JwtService } from '@nestjs/jwt';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { UsersService, User } from '../users/users.service';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class AuthService {
@@ -10,30 +10,44 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async register(email: string, password: string) {
-    return this.usersService.createUser(email, password);
+  // === REGISTER USER ===
+  async register(
+    email: string,
+    password: string,
+    role: 'user' | 'admin' = 'user',
+  ): Promise<Omit<User, 'password'>> {
+    const existing = await this.usersService.findByEmail(email);
+    if (existing) {
+      throw new BadRequestException('Email already registered');
+    }
+
+    // 🔒 Hash password
+    const hashed = await bcrypt.hash(password, 10);
+    const user = await this.usersService.createUser(email, hashed, role);
+
+    // Jangan return password
+    const { password: _, ...result } = user;
+    return result;
   }
 
-  async validateUser(email: string, pass: string) {
-    const user = this.usersService.findByEmail(email);
+  // === VALIDASI LOGIN ===
+  async validateUser(
+    email: string,
+    pass: string,
+  ): Promise<Omit<User, 'password'> | null> {
+    const user = await this.usersService.findByEmail(email);
     if (user && (await bcrypt.compare(pass, user.password))) {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { password, ...result } = user;
       return result;
     }
     return null;
   }
 
-  async login(email: string, password: string) {
-    const user = this.usersService.findByEmail(email);
-    if (!user) throw new UnauthorizedException('User not found');
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) throw new UnauthorizedException('Invalid credentials');
-
-    const payload = { sub: user.id, email: user.email, role: user.role };
+  // === LOGIN ===
+  login(user: Omit<User, 'password'>) {
+    const payload = { email: user.email, sub: user.id, role: user.role };
     return {
-      access_token: await this.jwtService.signAsync(payload),
+      access_token: this.jwtService.sign(payload),
     };
   }
 }

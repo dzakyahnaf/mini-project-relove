@@ -11,11 +11,17 @@ import { JwtStrategy } from './jwt.strategy';
     UsersModule,
     PassportModule,
     JwtModule.register({
-      secret: 'MY_SECRET_KEY', // ganti dengan process.env.JWT_SECRET
+      secret: 'MY_SECRET_KEY',
       signOptions: { expiresIn: '1h' },
     }),
   ],
-  providers: [AuthService, JwtStrategy],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    // RolesGuard sudah digunakan secara lokal di controller yang butuh
+    // tidak perlu global karena bisa conflict dengan JwtAuthGuard
+  ],
   controllers: [AuthController],
+  exports: [AuthService, JwtStrategy], // export untuk digunakan di module lain
 })
 export class AuthModule {}

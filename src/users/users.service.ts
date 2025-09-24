@@ -14,14 +14,13 @@ export class UsersService {
 
   async createUser(
     email: string,
-    password: string,
+    password: string, // sudah hashed
     role: 'user' | 'admin' = 'user',
   ): Promise<User> {
-    const hashed = await bcrypt.hash(password, 10);
     const user: User = {
       id: this.users.length + 1,
       email,
-      password: hashed,
+      password, // jangan hash lagi
       role,
     };
     this.users.push(user);
